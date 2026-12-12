@@ -15,11 +15,9 @@ A full-stack daily petrol bunk accounting web application built to replace Excel
 ## Project Structure
 
 ```text
-├── api/
-│   └── index.py                     # Vercel Python serverless entry point
 ├── backend/
 │   ├── app/
-│   │   ├── main.py                  # FastAPI application & health check
+│   │   ├── main.py                  # FastAPI application & health check (Vercel backend entrypoint)
 │   │   ├── config.py                # Environment configuration
 │   │   ├── database.py              # Neon PgBouncer-safe connection pool
 │   │   ├── security.py              # PBKDF2-SHA256 hashing & JWT auth
@@ -27,13 +25,15 @@ A full-stack daily petrol bunk accounting web application built to replace Excel
 │   │   ├── schemas.py               # Pydantic validation schemas
 │   │   ├── seed.py                  # Default Income/Expense/Digital Pay seeding
 │   │   └── routers/
-│   │       ├── auth.py              # Register, Login, Profile, Change Password
+│   │       ├── auth.py              # Login, Profile, Change Password
 │   │       ├── categories.py        # Category & Subcategory CRUD + reordering
 │   │       ├── daily_accounts.py    # Daily Account CRUD, date search, audit logs
 │   │       └── export_backup.py     # Full JSON database backup export
 │   ├── migrations/
 │   │   ├── 001_initial_schema.sql   # PostgreSQL schema
+│   │   ├── 002_username_login.sql   # Case-insensitive username support
 │   │   └── run_migrations.py        # Idempotent migration runner
+│   ├── requirements.txt             # Python dependencies for Vercel backend service
 │   └── tests/
 │       └── test_api.py              # Unit & Neon PostgreSQL integration tests
 ├── frontend/
@@ -43,10 +43,12 @@ A full-stack daily petrol bunk accounting web application built to replace Excel
 │   │   ├── context/AuthContext.tsx  # Auth state
 │   │   ├── pages/                   # Dashboard, DailyEntry, Report, Records, Categories, Settings, Auth
 │   │   └── utils/                   # IST date formatting, Decimal math, PDF/Image/Excel/WhatsApp
+│   ├── vercel.json                  # SPA fallback rewrite for client-side routes
 │   └── vite.config.ts               # Vite proxy `/api` -> `http://127.0.0.1:8000`
 ├── .env.example
+├── package.json
 ├── requirements.txt
-└── vercel.json
+└── vercel.json                      # Vercel multi-service config (backend + frontend)
 ```
 
 ---
@@ -109,4 +111,4 @@ pytest backend/tests/test_api.py -v
    - `DATABASE_URL_UNPOOLED` (Neon **direct** connection string)
    - `JWT_SECRET` (strong random 32+ character string)
    - `ALLOWED_ORIGINS` (your Vercel deployment URL, e.g. `https://ssa-bunk-accounts.vercel.app`)
-4. `vercel.json` automatically builds `frontend/` and routes all `/api/*` requests to `api/index.py`.
+4. [vercel.json](vercel.json) configures Vercel Services (`backend` at `backend/` with `app.main:app` on `/api/*`, and `frontend` at `frontend/` on `/*` with SPA fallback in `frontend/vercel.json`).
