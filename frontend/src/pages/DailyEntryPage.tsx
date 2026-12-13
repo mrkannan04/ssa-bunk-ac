@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -192,23 +192,34 @@ export const DailyEntryPage: React.FC = () => {
   const [newCatCalcType, setNewCatCalcType] = useState<CalculationType>("direct_amount");
   const [saveAsPermanentCategory, setSaveAsPermanentCategory] = useState<boolean>(true);
 
+  const categoriesRef = useRef<Category[]>([]);
+
   const loadForDate = useCallback(
-    async (targetDate: string, catsOverride?: Category[]) => {
+    async (targetDate: string) => {
       setLoading(true);
       try {
-        const [catsResult, accResult] = await Promise.allSettled([
-          catsOverride ? Promise.resolve(catsOverride) : api.listCategories(true),
-          api.getAccountByDate(targetDate),
-        ]);
+        let cats = categoriesRef.current;
+        let acc: DailyAccountDetail | null = null;
 
-        if (catsResult.status === "rejected") {
-          throw catsResult.reason;
+        if (cats.length === 0) {
+          const bootstrap = await api.getEntryBootstrap(targetDate);
+          cats = bootstrap.categories;
+          categoriesRef.current = cats;
+          setCategories(cats);
+          acc = bootstrap.account;
+        } else {
+          try {
+            acc = await api.getAccountByDate(targetDate);
+          } catch (err) {
+            if (err instanceof ApiError && err.status === 404) {
+              acc = null;
+            } else {
+              throw err;
+            }
+          }
         }
-        const cats = catsResult.value;
-        if (!catsOverride) setCategories(cats);
 
-        if (accResult.status === "fulfilled") {
-          const acc = accResult.value;
+        if (acc) {
           setExistingAccount(acc);
           const drafts = buildDraftsFromSavedAccount(acc);
           setIncomeRows(drafts.income);
@@ -216,17 +227,12 @@ export const DailyEntryPage: React.FC = () => {
           setNotes(acc.notes || "");
           setIsDirty(false);
         } else {
-          const err = accResult.reason;
-          if (err instanceof ApiError && err.status === 404) {
-            setExistingAccount(null);
-            const drafts = buildInitialDraftsFromCategories(cats);
-            setIncomeRows(drafts.income);
-            setExpenseRows(drafts.expense);
-            setNotes("");
-            setIsDirty(false);
-          } else {
-            throw err;
-          }
+          setExistingAccount(null);
+          const drafts = buildInitialDraftsFromCategories(cats);
+          setIncomeRows(drafts.income);
+          setExpenseRows(drafts.expense);
+          setNotes("");
+          setIsDirty(false);
         }
       } catch (err) {
         showToast(err instanceof Error ? err.message : "Failed to load daily account", "error");
@@ -364,7 +370,9 @@ export const DailyEntryPage: React.FC = () => {
             ? digitalPayParent?.id ?? null
             : null,
         });
-        setCategories((prev) => [...prev, createdCat!]);
+        const nextCats = [...categories, createdCat!];
+        categoriesRef.current = nextCats;
+        setCategories(nextCats);
       } catch (err) {
         showToast(
           err instanceof Error ? err.message : "Could not save permanent category",

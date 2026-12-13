@@ -13,11 +13,13 @@ from ..calculations import compute_entry_values, recalculate_account_totals
 from ..database import get_db, get_db_connection
 from ..schemas import (
     AuditLogOut,
+    CategoryOut,
     DailyAccountDetailOut,
     DailyAccountListResponse,
     DailyAccountSave,
     DailyAccountSummaryOut,
     DailyAccountUpdate,
+    DailyEntryBootstrapOut,
     DailyEntryInput,
     DailyEntryOut,
     DashboardOverviewOut,
@@ -329,28 +331,73 @@ def get_recent_audit_logs(
     return [AuditLogOut(**r) for r in rows]
 
 
+@router.get("/entry-bootstrap/{account_date}", response_model=DailyEntryBootstrapOut)
+def get_entry_bootstrap(
+    account_date: date,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+    conn: psycopg.Connection = Depends(get_db),
+) -> DailyEntryBootstrapOut:
+    """Return all categories and any saved daily account for account_date in one round-trip."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, user_id, name, category_type, calculation_type,
+                   parent_category_id, display_order, is_active, is_default,
+                   created_at, updated_at
+            FROM categories
+            WHERE user_id = %s
+            ORDER BY category_type ASC,
+                     COALESCE(parent_category_id, 0) ASC,
+                     display_order ASC,
+                     id ASC;
+            """,
+            (current_user["id"],),
+        )
+        cat_rows = cur.fetchall()
+
+        cur.execute(
+            """
+            SELECT id
+            FROM daily_accounts
+            WHERE user_id = %s AND account_date = %s;
+            """,
+            (current_user["id"], account_date),
+        )
+        acc_row = cur.fetchone()
+
+    account_detail = (
+        _fetch_account_detail(conn, current_user["id"], acc_row["id"])
+        if acc_row
+        else None
+    )
+    return DailyEntryBootstrapOut(
+        categories=[CategoryOut(**r) for r in cat_rows],
+        account=account_detail,
+    )
+
+
 @router.get("/by-date/{account_date}", response_model=DailyAccountDetailOut)
 def get_account_by_date(
     account_date: date,
     current_user: Dict[str, Any] = Depends(get_current_user),
+    conn: psycopg.Connection = Depends(get_db),
 ) -> DailyAccountDetailOut:
-    with get_db_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT id
-                FROM daily_accounts
-                WHERE user_id = %s AND account_date = %s;
-                """,
-                (current_user["id"], account_date),
-            )
-            row = cur.fetchone()
-        if not row:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"No daily account found for {account_date.isoformat()}.",
-            )
-        detail = _fetch_account_detail(conn, current_user["id"], row["id"])
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id
+            FROM daily_accounts
+            WHERE user_id = %s AND account_date = %s;
+            """,
+            (current_user["id"], account_date),
+        )
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No daily account found for {account_date.isoformat()}.",
+        )
+    detail = _fetch_account_detail(conn, current_user["id"], row["id"])
 
     if not detail:
         raise HTTPException(status_code=404, detail="Daily account not found.")

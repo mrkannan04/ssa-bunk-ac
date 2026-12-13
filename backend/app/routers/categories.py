@@ -5,7 +5,7 @@ from typing import Any, Dict, List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 import psycopg
 
-from ..database import get_db_connection
+from ..database import get_db
 from ..schemas import (
     CategoryCreate,
     CategoryOut,
@@ -21,40 +21,40 @@ router = APIRouter(prefix="/api/categories", tags=["categories"])
 def list_categories(
     include_inactive: bool = Query(default=True),
     current_user: Dict[str, Any] = Depends(get_current_user),
+    conn: psycopg.Connection = Depends(get_db),
 ) -> List[CategoryOut]:
-    with get_db_connection() as conn:
-        with conn.cursor() as cur:
-            if include_inactive:
-                cur.execute(
-                    """
-                    SELECT id, user_id, name, category_type, calculation_type,
-                           parent_category_id, display_order, is_active, is_default,
-                           created_at, updated_at
-                    FROM categories
-                    WHERE user_id = %s
-                    ORDER BY category_type ASC,
-                             COALESCE(parent_category_id, 0) ASC,
-                             display_order ASC,
-                             id ASC;
-                    """,
-                    (current_user["id"],),
-                )
-            else:
-                cur.execute(
-                    """
-                    SELECT id, user_id, name, category_type, calculation_type,
-                           parent_category_id, display_order, is_active, is_default,
-                           created_at, updated_at
-                    FROM categories
-                    WHERE user_id = %s AND is_active = TRUE
-                    ORDER BY category_type ASC,
-                             COALESCE(parent_category_id, 0) ASC,
-                             display_order ASC,
-                             id ASC;
-                    """,
-                    (current_user["id"],),
-                )
-            rows = cur.fetchall()
+    with conn.cursor() as cur:
+        if include_inactive:
+            cur.execute(
+                """
+                SELECT id, user_id, name, category_type, calculation_type,
+                       parent_category_id, display_order, is_active, is_default,
+                       created_at, updated_at
+                FROM categories
+                WHERE user_id = %s
+                ORDER BY category_type ASC,
+                         COALESCE(parent_category_id, 0) ASC,
+                         display_order ASC,
+                         id ASC;
+                """,
+                (current_user["id"],),
+            )
+        else:
+            cur.execute(
+                """
+                SELECT id, user_id, name, category_type, calculation_type,
+                       parent_category_id, display_order, is_active, is_default,
+                       created_at, updated_at
+                FROM categories
+                WHERE user_id = %s AND is_active = TRUE
+                ORDER BY category_type ASC,
+                         COALESCE(parent_category_id, 0) ASC,
+                         display_order ASC,
+                         id ASC;
+                """,
+                (current_user["id"],),
+            )
+        rows = cur.fetchall()
     return [CategoryOut(**r) for r in rows]
 
 
@@ -62,10 +62,10 @@ def list_categories(
 def create_category(
     payload: CategoryCreate,
     current_user: Dict[str, Any] = Depends(get_current_user),
+    conn: psycopg.Connection = Depends(get_db),
 ) -> CategoryOut:
-    with get_db_connection() as conn:
-        try:
-            with conn.cursor() as cur:
+    try:
+        with conn.cursor() as cur:
                 if payload.parent_category_id is not None:
                     cur.execute(
                         """
@@ -133,13 +133,13 @@ def create_category(
                     ),
                 )
                 created = cur.fetchone()
-            conn.commit()
-        except psycopg.errors.UniqueViolation as exc:
-            conn.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"Category '{payload.name}' already exists in this section.",
-            ) from exc
+        conn.commit()
+    except psycopg.errors.UniqueViolation as exc:
+        conn.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Category '{payload.name}' already exists in this section.",
+        ) from exc
 
     return CategoryOut(**created)
 
@@ -149,10 +149,10 @@ def update_category(
     category_id: int,
     payload: CategoryUpdate,
     current_user: Dict[str, Any] = Depends(get_current_user),
+    conn: psycopg.Connection = Depends(get_db),
 ) -> CategoryOut:
-    with get_db_connection() as conn:
-        try:
-            with conn.cursor() as cur:
+    try:
+        with conn.cursor() as cur:
                 cur.execute(
                     """
                     SELECT id, user_id, name, category_type, calculation_type,
@@ -209,13 +209,13 @@ def update_category(
                     ),
                 )
                 updated = cur.fetchone()
-            conn.commit()
-        except psycopg.errors.UniqueViolation as exc:
-            conn.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"Another category named '{payload.name}' already exists here.",
-            ) from exc
+        conn.commit()
+    except psycopg.errors.UniqueViolation as exc:
+        conn.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Another category named '{payload.name}' already exists here.",
+        ) from exc
 
     return CategoryOut(**updated)
 
@@ -224,19 +224,19 @@ def update_category(
 def reorder_categories(
     payload: CategoryReorderRequest,
     current_user: Dict[str, Any] = Depends(get_current_user),
+    conn: psycopg.Connection = Depends(get_db),
 ) -> Dict[str, str]:
-    with get_db_connection() as conn:
-        with conn.cursor() as cur:
-            for item in payload.items:
-                cur.execute(
-                    """
-                    UPDATE categories
-                    SET display_order = %s, updated_at = NOW()
-                    WHERE id = %s AND user_id = %s;
-                    """,
-                    (item.display_order, item.id, current_user["id"]),
-                )
-        conn.commit()
+    with conn.cursor() as cur:
+        for item in payload.items:
+            cur.execute(
+                """
+                UPDATE categories
+                SET display_order = %s, updated_at = NOW()
+                WHERE id = %s AND user_id = %s;
+                """,
+                (item.display_order, item.id, current_user["id"]),
+            )
+    conn.commit()
     return {"message": "Category order updated."}
 
 
@@ -244,28 +244,28 @@ def reorder_categories(
 def delete_category(
     category_id: int,
     current_user: Dict[str, Any] = Depends(get_current_user),
+    conn: psycopg.Connection = Depends(get_db),
 ) -> Dict[str, str]:
     """Delete a category definition.
 
     Historical daily_entries keep category_name_snapshot intact via ON DELETE SET NULL.
     """
-    with get_db_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT id, name FROM categories WHERE id = %s AND user_id = %s;",
-                (category_id, current_user["id"]),
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT id, name FROM categories WHERE id = %s AND user_id = %s;",
+            (category_id, current_user["id"]),
+        )
+        existing = cur.fetchone()
+        if not existing:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Category not found.",
             )
-            existing = cur.fetchone()
-            if not existing:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Category not found.",
-                )
 
-            cur.execute(
-                "DELETE FROM categories WHERE id = %s AND user_id = %s;",
-                (category_id, current_user["id"]),
-            )
-        conn.commit()
+        cur.execute(
+            "DELETE FROM categories WHERE id = %s AND user_id = %s;",
+            (category_id, current_user["id"]),
+        )
+    conn.commit()
 
     return {"message": f"Category '{existing['name']}' deleted. Historical records remain preserved."}

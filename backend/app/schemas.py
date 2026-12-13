@@ -211,3 +211,8 @@ class DashboardOverviewOut(BaseModel):
     month_income_total: float
     month_expense_total: float
     month_net_cash: float
+
+
+class DailyEntryBootstrapOut(BaseModel):
+    categories: List[CategoryOut] = Field(default_factory=list)
+    account: Optional[DailyAccountDetailOut] = None

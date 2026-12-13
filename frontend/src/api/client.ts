@@ -140,6 +140,11 @@ export const api = {
   getDashboardSummary() {
     return request<DashboardOverview>("/api/daily-accounts/summary");
   },
+  getEntryBootstrap(accountDate: string) {
+    return request<{ categories: Category[]; account: DailyAccountDetail | null }>(
+      `/api/daily-accounts/entry-bootstrap/${accountDate}`
+    );
+  },
   listDailyAccounts(params: {
     search_date?: string;
     start_date?: string;
