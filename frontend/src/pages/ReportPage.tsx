@@ -15,9 +15,6 @@ import { ShareModal } from "../components/ShareModal";
 import { useToast } from "../components/Toast";
 import { useAuth } from "../context/AuthContext";
 import type { DailyAccountDetail } from "../types/accounting";
-import { downloadExcel } from "../utils/exportExcel";
-import { downloadReportImage } from "../utils/exportImage";
-import { downloadPdf } from "../utils/exportPdf";
 import { formatDisplayDate, getTodayIST } from "../utils/format";
 
 export const ReportPage: React.FC = () => {
@@ -66,16 +63,22 @@ export const ReportPage: React.FC = () => {
     setSearchParams({ date: newDate });
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (!account) return;
-    downloadPdf(account, user?.bunk_name);
-    showToast("PDF report downloaded.", "success");
+    try {
+      const { downloadPdf } = await import("../utils/exportPdf");
+      downloadPdf(account, user?.bunk_name);
+      showToast("PDF report downloaded.", "success");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to generate PDF", "error");
+    }
   };
 
   const handleDownloadImage = async () => {
     if (!account || !reportRef.current) return;
     setExportingImage(true);
     try {
+      const { downloadReportImage } = await import("../utils/exportImage");
       await downloadReportImage(reportRef.current, account.account_date);
       showToast("High-resolution PNG image downloaded.", "success");
     } catch (err) {
@@ -89,6 +92,7 @@ export const ReportPage: React.FC = () => {
     if (!account) return;
     setExportingExcel(true);
     try {
+      const { downloadExcel } = await import("../utils/exportExcel");
       await downloadExcel(account, user?.bunk_name);
       showToast("Excel (.xlsx) file downloaded.", "success");
     } catch (err) {

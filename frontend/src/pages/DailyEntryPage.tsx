@@ -196,18 +196,27 @@ export const DailyEntryPage: React.FC = () => {
     async (targetDate: string, catsOverride?: Category[]) => {
       setLoading(true);
       try {
-        const cats = catsOverride || (await api.listCategories(true));
+        const [catsResult, accResult] = await Promise.allSettled([
+          catsOverride ? Promise.resolve(catsOverride) : api.listCategories(true),
+          api.getAccountByDate(targetDate),
+        ]);
+
+        if (catsResult.status === "rejected") {
+          throw catsResult.reason;
+        }
+        const cats = catsResult.value;
         if (!catsOverride) setCategories(cats);
 
-        try {
-          const acc = await api.getAccountByDate(targetDate);
+        if (accResult.status === "fulfilled") {
+          const acc = accResult.value;
           setExistingAccount(acc);
           const drafts = buildDraftsFromSavedAccount(acc);
           setIncomeRows(drafts.income);
           setExpenseRows(drafts.expense);
           setNotes(acc.notes || "");
           setIsDirty(false);
-        } catch (err) {
+        } else {
+          const err = accResult.reason;
           if (err instanceof ApiError && err.status === 404) {
             setExistingAccount(null);
             const drafts = buildInitialDraftsFromCategories(cats);

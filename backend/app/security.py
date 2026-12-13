@@ -10,9 +10,10 @@ from typing import Any, Dict
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import jwt
+import psycopg
 
 from .config import get_settings
-from .database import get_db_connection
+from .database import get_db
 
 _PBKDF2_ITERATIONS = 310_000
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -74,6 +75,7 @@ def decode_access_token(token: str) -> Dict[str, Any]:
 
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
+    conn: psycopg.Connection = Depends(get_db),
 ) -> Dict[str, Any]:
     """Dependency that resolves the currently authenticated user from Bearer JWT."""
     if not credentials or not credentials.credentials:
@@ -99,17 +101,16 @@ def get_current_user(
             detail="Invalid user identifier",
         ) from exc
 
-    with get_db_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT id, COALESCE(username, '') AS username, name, email, bunk_name, created_at, updated_at
-                FROM users
-                WHERE id = %s
-                """,
-                (user_id,),
-            )
-            user = cur.fetchone()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, COALESCE(username, '') AS username, name, email, bunk_name, created_at, updated_at
+            FROM users
+            WHERE id = %s
+            """,
+            (user_id,),
+        )
+        user = cur.fetchone()
 
     if not user:
         raise HTTPException(

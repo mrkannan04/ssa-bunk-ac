@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 import psycopg
 
 from ..calculations import compute_entry_values, recalculate_account_totals
-from ..database import get_db_connection
+from ..database import get_db, get_db_connection
 from ..schemas import (
     AuditLogOut,
     DailyAccountDetailOut,
@@ -231,65 +231,68 @@ def _replace_entries(
 @router.get("/summary", response_model=DashboardOverviewOut)
 def get_dashboard_overview(
     current_user: Dict[str, Any] = Depends(get_current_user),
+    conn: psycopg.Connection = Depends(get_db),
 ) -> DashboardOverviewOut:
     today_ist = get_today_ist()
     month_start = today_ist.replace(day=1)
 
-    with get_db_connection() as conn:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, user_id, account_date, income_total, expense_total,
+                   final_cash, bank_cash, notes, created_at, updated_at
+            FROM daily_accounts
+            WHERE user_id = %s
+            ORDER BY account_date DESC
+            LIMIT 10;
+            """,
+            (current_user["id"],),
+        )
+        recent_rows = cur.fetchall()
+
+        cur.execute(
+            """
+            SELECT
+                COUNT(*) AS total_records,
+                COALESCE(SUM(CASE WHEN account_date >= %s AND account_date <= %s THEN income_total ELSE 0 END), 0) AS month_income,
+                COALESCE(SUM(CASE WHEN account_date >= %s AND account_date <= %s THEN expense_total ELSE 0 END), 0) AS month_expense,
+                COALESCE(SUM(CASE WHEN account_date >= %s AND account_date <= %s THEN final_cash ELSE 0 END), 0) AS month_net
+            FROM daily_accounts
+            WHERE user_id = %s;
+            """,
+            (
+                month_start,
+                today_ist,
+                month_start,
+                today_ist,
+                month_start,
+                today_ist,
+                current_user["id"],
+            ),
+        )
+        agg = cur.fetchone()
+
+    latest_detail = (
+        _fetch_account_detail(conn, current_user["id"], recent_rows[0]["id"])
+        if recent_rows
+        else None
+    )
+
+    today_match = next((r for r in recent_rows if r["account_date"] == today_ist), None)
+    if today_match and latest_detail and today_match["id"] == latest_detail.id:
+        today_detail = latest_detail
+    elif today_match:
+        today_detail = _fetch_account_detail(conn, current_user["id"], today_match["id"])
+    else:
         with conn.cursor() as cur:
             cur.execute(
-                """
-                SELECT id, user_id, account_date, income_total, expense_total,
-                       final_cash, bank_cash, notes, created_at, updated_at
-                FROM daily_accounts
-                WHERE user_id = %s
-                ORDER BY account_date DESC
-                LIMIT 10;
-                """,
-                (current_user["id"],),
-            )
-            recent_rows = cur.fetchall()
-
-            cur.execute(
-                """
-                SELECT id
-                FROM daily_accounts
-                WHERE user_id = %s AND account_date = %s;
-                """,
+                "SELECT id FROM daily_accounts WHERE user_id = %s AND account_date = %s;",
                 (current_user["id"], today_ist),
             )
             today_row = cur.fetchone()
-
-            cur.execute(
-                """
-                SELECT
-                    COUNT(*) AS total_records,
-                    COALESCE(SUM(CASE WHEN account_date >= %s AND account_date <= %s THEN income_total ELSE 0 END), 0) AS month_income,
-                    COALESCE(SUM(CASE WHEN account_date >= %s AND account_date <= %s THEN expense_total ELSE 0 END), 0) AS month_expense,
-                    COALESCE(SUM(CASE WHEN account_date >= %s AND account_date <= %s THEN final_cash ELSE 0 END), 0) AS month_net
-                FROM daily_accounts
-                WHERE user_id = %s;
-                """,
-                (
-                    month_start,
-                    today_ist,
-                    month_start,
-                    today_ist,
-                    month_start,
-                    today_ist,
-                    current_user["id"],
-                ),
-            )
-            agg = cur.fetchone()
-
         today_detail = (
             _fetch_account_detail(conn, current_user["id"], today_row["id"])
             if today_row
-            else None
-        )
-        latest_detail = (
-            _fetch_account_detail(conn, current_user["id"], recent_rows[0]["id"])
-            if recent_rows
             else None
         )
 

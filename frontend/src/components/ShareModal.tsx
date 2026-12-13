@@ -1,9 +1,6 @@
 import React, { useState } from "react";
 import { FileSpreadsheet, FileText, Image as ImageIcon, MessageCircle, X } from "lucide-react";
 import type { DailyAccountDetail } from "../types/accounting";
-import { createPdfBlob } from "../utils/exportPdf";
-import { createExcelBlob } from "../utils/exportExcel";
-import { createReportImageBlob } from "../utils/exportImage";
 import { buildWhatsAppSummaryMessage, shareFileToWhatsApp } from "../utils/shareWhatsApp";
 import { useToast } from "./Toast";
 
@@ -36,9 +33,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
       let filename: string;
 
       if (kind === "pdf") {
+        const { createPdfBlob } = await import("../utils/exportPdf");
         blob = createPdfBlob(account, bunkName);
         filename = `SSA-BUNK-ACCOUNTS-${account.account_date}.pdf`;
       } else if (kind === "excel") {
+        const { createExcelBlob } = await import("../utils/exportExcel");
         blob = await createExcelBlob(account, bunkName);
         filename = `SSA-BUNK-ACCOUNTS-${account.account_date}.xlsx`;
       } else {
@@ -46,6 +45,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         if (!el) {
           throw new Error("Report view is not ready for image export. Please open the Report view first.");
         }
+        const { createReportImageBlob } = await import("../utils/exportImage");
         blob = await createReportImageBlob(el);
         filename = `SSA-BUNK-ACCOUNTS-${account.account_date}.png`;
       }

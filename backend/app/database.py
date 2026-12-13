@@ -1,12 +1,20 @@
-"""PostgreSQL connection and transaction helpers for Neon (serverless-safe)."""
+"""PostgreSQL connection and transaction helpers for Neon.
+
+Uses a ConnectionPool in persistent local servers and a lightweight thread-free
+connection on Vercel serverless, sharing one connection per HTTP request via get_db().
+"""
 from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import Generator
+import os
+from typing import Generator, Optional
 import psycopg
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from .config import get_settings
+
+_pool: Optional[ConnectionPool] = None
 
 
 def _get_conninfo() -> str:
@@ -19,21 +27,53 @@ def _get_conninfo() -> str:
     return conninfo
 
 
+def _is_serverless() -> bool:
+    return bool(os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
+
+
+def _get_pool() -> ConnectionPool:
+    global _pool
+    if _pool is None:
+        _pool = ConnectionPool(
+            conninfo=_get_conninfo(),
+            min_size=1,
+            max_size=5,
+            open=True,
+            kwargs={
+                "row_factory": dict_row,
+                "prepare_threshold": None,
+                "connect_timeout": 10,
+            },
+        )
+    return _pool
+
+
 def close_pool() -> None:
-    """No-op retained for lifespan compatibility (connections close per context)."""
-    return None
+    """Close the local connection pool cleanly on shutdown."""
+    global _pool
+    if _pool is not None:
+        _pool.close()
+        _pool = None
 
 
 @contextmanager
 def get_db_connection() -> Generator[psycopg.Connection, None, None]:
-    """Yield a PgBouncer-safe psycopg3 connection wrapped in a transaction."""
-    conninfo = _get_conninfo()
-    # prepare_threshold=None disables server-side prepared statements for
-    # Neon's PgBouncer transaction pooling (-pooler endpoints).
-    with psycopg.connect(
-        conninfo,
-        row_factory=dict_row,
-        prepare_threshold=None,
-        connect_timeout=10,
-    ) as conn:
+    """Yield a PgBouncer-safe psycopg3 connection."""
+    if _is_serverless():
+        with psycopg.connect(
+            _get_conninfo(),
+            row_factory=dict_row,
+            prepare_threshold=None,
+            connect_timeout=10,
+        ) as conn:
+            yield conn
+    else:
+        pool = _get_pool()
+        with pool.connection() as conn:
+            yield conn
+
+
+def get_db() -> Generator[psycopg.Connection, None, None]:
+    """FastAPI per-request dependency so auth and route handlers share one connection."""
+    with get_db_connection() as conn:
         yield conn
