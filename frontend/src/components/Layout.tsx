@@ -145,27 +145,27 @@ export const Layout: React.FC = () => {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile Top Bar */}
-        <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)] lg:hidden">
-          <div className="flex h-14 items-center gap-2.5 px-3">
+        {/* Mobile Top Bar (compact single-row) */}
+        <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur pt-[env(safe-area-inset-top)] lg:hidden">
+          <div className="flex h-11 items-center gap-2 px-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="shrink-0 rounded-xl border border-slate-200 p-2 text-slate-700 hover:bg-slate-50"
+              className="shrink-0 rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-50"
               aria-label="Open menu"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-4 w-4" />
             </button>
-            <div className="min-w-0 flex-1">
-              <h1 className="truncate text-sm font-extrabold text-slate-900">
-                {user?.bunk_name || "SSA BUNK ACCOUNTS"}
-              </h1>
-              <p className="truncate text-[11px] text-slate-500">Today (IST): {todayIST}</p>
-            </div>
+            <h1 className="min-w-0 flex-1 truncate text-sm font-extrabold text-slate-900">
+              {user?.bunk_name || "SSA BUNK ACCOUNTS"}
+            </h1>
+            <span className="shrink-0 text-[11px] font-semibold text-slate-500">
+              {todayIST}
+            </span>
           </div>
         </header>
 
-        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 p-3 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8">
+        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 p-3 pb-20 sm:p-6 sm:pb-20 lg:p-8 lg:pb-8">
           <Outlet />
         </main>
 
@@ -177,21 +177,21 @@ export const Layout: React.FC = () => {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-bold ${
+                  `flex min-h-12 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-bold ${
                     isActive ? "text-blue-600" : "text-slate-500"
                   }`
                 }
               >
-                <item.icon className="h-5 w-5" />
+                <item.icon className="h-4 w-4" />
                 <span>{item.label}</span>
               </NavLink>
             ))}
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-bold text-slate-500"
+              className="flex min-h-12 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-bold text-slate-500"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-4 w-4" />
               <span>More</span>
             </button>
           </div>

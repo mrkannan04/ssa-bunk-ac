@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --app-header-offset: calc(3.5rem + env(safe-area-inset-top));
-  --app-nav-offset: calc(3.5rem + env(safe-area-inset-bottom));
+  --app-header-offset: calc(2.75rem + env(safe-area-inset-top));
+  --app-nav-offset: calc(3.25rem + env(safe-area-inset-bottom));
 }
 
 @layer base {

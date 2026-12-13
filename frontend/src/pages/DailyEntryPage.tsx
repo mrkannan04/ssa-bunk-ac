@@ -522,8 +522,8 @@ export const DailyEntryPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Header Bar */}
-      <div className="sticky top-[var(--app-header-offset)] z-20 flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:static lg:flex-row lg:items-center">
+      {/* Header Bar (scrolls naturally so list items have full screen space on mobile) */}
+      <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-5 lg:flex-row lg:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-xl font-extrabold text-slate-900">
@@ -1114,6 +1114,29 @@ export const DailyEntryPage: React.FC = () => {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Bottom Save Action Bar */}
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {existingAccount && (
+              <button
+                type="button"
+                onClick={() => navigate(`/report?date=${accountDate}`)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
+              >
+                <Eye className="h-4 w-4 text-blue-600" />
+                View Report
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={saving || loading}
+              onClick={() => void performSave(false)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50 sm:w-auto"
+            >
+              <Save className="h-4 w-4" />
+              <span>{saving ? "Saving..." : "Save Daily Account"}</span>
+            </button>
           </div>
         </>
       )}
