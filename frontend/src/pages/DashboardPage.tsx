@@ -508,6 +508,7 @@ export const DashboardPage: React.FC = () => {
             ref={hiddenReportRef}
             account={selectedAccount}
             bunkName={user?.bunk_name}
+            exportMode
           />
         </div>
       )}

@@ -6,10 +6,11 @@ import { formatAmount, formatDisplayDate, formatINR, formatQtyOrRate } from "../
 interface ReportSheetProps {
   account: DailyAccountDetail;
   bunkName?: string;
+  exportMode?: boolean;
 }
 
 export const ReportSheet = forwardRef<HTMLDivElement, ReportSheetProps>(
-  ({ account, bunkName = "SSA BUNK ACCOUNTS" }, ref) => {
+  ({ account, bunkName = "SSA BUNK ACCOUNTS", exportMode = false }, ref) => {
     const { incomeRows, expenseRows } = buildReportRows(account.entries);
     const displayDate = formatDisplayDate(account.account_date);
     const isNegative = account.final_cash < 0;
@@ -17,12 +18,28 @@ export const ReportSheet = forwardRef<HTMLDivElement, ReportSheetProps>(
     return (
       <div
         ref={ref}
-        className="w-full rounded-2xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm sm:p-7"
+        className={
+          exportMode
+            ? "w-[1024px] max-w-none rounded-2xl border border-slate-300 bg-white p-7 text-slate-900"
+            : "w-full rounded-2xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm sm:p-7"
+        }
       >
         {/* Header matching Excel sheet */}
-        <div className="flex flex-col justify-between gap-2 border-b-2 border-slate-800 pb-4 sm:flex-row sm:items-end">
+        <div
+          className={
+            exportMode
+              ? "flex flex-row items-end justify-between gap-2 border-b-2 border-slate-800 pb-4"
+              : "flex flex-col justify-between gap-2 border-b-2 border-slate-800 pb-4 sm:flex-row sm:items-end"
+          }
+        >
           <div>
-            <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+            <h2
+              className={
+                exportMode
+                  ? "text-2xl font-extrabold tracking-tight text-slate-900"
+                  : "text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl"
+              }
+            >
               {bunkName || "SSA BUNK ACCOUNTS"}
             </h2>
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -40,15 +57,21 @@ export const ReportSheet = forwardRef<HTMLDivElement, ReportSheetProps>(
         </div>
 
         {/* Two Side-by-Side Excel-Style Tables */}
-        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div
+          className={
+            exportMode
+              ? "mt-5 grid grid-cols-12 gap-5"
+              : "mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12"
+          }
+        >
           {/* LEFT SIDE: INCOME / CREDIT */}
-          <div className="lg:col-span-7">
+          <div className={exportMode ? "col-span-7" : "lg:col-span-7"}>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-sm font-bold uppercase tracking-wide text-emerald-700">
                 Income / Credit (First List)
               </h3>
             </div>
-            <div className="overflow-x-auto">
+            <div className={exportMode ? "overflow-visible" : "overflow-x-auto"}>
               <table className="w-full border-collapse border border-slate-300 text-sm">
                 <thead>
                   <tr className="bg-emerald-700 text-white">
@@ -121,13 +144,13 @@ export const ReportSheet = forwardRef<HTMLDivElement, ReportSheetProps>(
           </div>
 
           {/* RIGHT SIDE: EXPENSE / PAYMENT */}
-          <div className="lg:col-span-5">
+          <div className={exportMode ? "col-span-5" : "lg:col-span-5"}>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-sm font-bold uppercase tracking-wide text-red-700">
                 Expense / Payment (Second List)
               </h3>
             </div>
-            <div className="overflow-x-auto">
+            <div className={exportMode ? "overflow-visible" : "overflow-x-auto"}>
               <table className="w-full border-collapse border border-slate-300 text-sm">
                 <thead>
                   <tr className="bg-red-600 text-white">
@@ -203,7 +226,13 @@ export const ReportSheet = forwardRef<HTMLDivElement, ReportSheetProps>(
         </div>
 
         {/* Summary Section */}
-        <div className="mt-6 grid grid-cols-1 gap-3 border-t-2 border-slate-200 pt-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div
+          className={
+            exportMode
+              ? "mt-6 grid grid-cols-4 gap-3 border-t-2 border-slate-200 pt-5"
+              : "mt-6 grid grid-cols-1 gap-3 border-t-2 border-slate-200 pt-5 sm:grid-cols-2 lg:grid-cols-4"
+          }
+        >
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5">
             <div className="text-xs font-bold uppercase tracking-wider text-emerald-700">
               First List Total

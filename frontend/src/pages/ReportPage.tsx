@@ -33,6 +33,7 @@ export const ReportPage: React.FC = () => {
   const [shareOpen, setShareOpen] = useState<boolean>(false);
 
   const reportRef = useRef<HTMLDivElement>(null);
+  const exportReportRef = useRef<HTMLDivElement>(null);
 
   const loadReport = useCallback(
     async (dateStr: string) => {
@@ -75,11 +76,12 @@ export const ReportPage: React.FC = () => {
   };
 
   const handleDownloadImage = async () => {
-    if (!account || !reportRef.current) return;
+    const targetEl = exportReportRef.current || reportRef.current;
+    if (!account || !targetEl) return;
     setExportingImage(true);
     try {
       const { downloadReportImage } = await import("../utils/exportImage");
-      await downloadReportImage(reportRef.current, account.account_date);
+      await downloadReportImage(targetEl, account.account_date);
       showToast("High-resolution PNG image downloaded.", "success");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to generate image", "error");
@@ -207,11 +209,33 @@ export const ReportPage: React.FC = () => {
         </div>
       )}
 
+      {/* Off-screen fixed-width 1024px ReportSheet so mobile PNG exports capture the full table */}
+      {account && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            left: "-9999px",
+            top: 0,
+            width: "1024px",
+            zIndex: -1,
+            pointerEvents: "none",
+          }}
+        >
+          <ReportSheet
+            ref={exportReportRef}
+            account={account}
+            bunkName={user?.bunk_name}
+            exportMode
+          />
+        </div>
+      )}
+
       <ShareModal
         open={shareOpen}
         account={account}
         bunkName={user?.bunk_name}
-        getReportElement={() => reportRef.current}
+        getReportElement={() => exportReportRef.current || reportRef.current}
         onClose={() => setShareOpen(false)}
       />
     </div>

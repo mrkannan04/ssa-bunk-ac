@@ -1,12 +1,19 @@
 import { toBlob } from "html-to-image";
 
 export async function createReportImageBlob(element: HTMLElement): Promise<Blob> {
+  const width = Math.max(element.scrollWidth || 0, element.offsetWidth || 0, 1024);
+  const height = Math.max(element.scrollHeight || 0, element.offsetHeight || 0);
+
   const blob = await toBlob(element, {
     backgroundColor: "#ffffff",
-    pixelRatio: 2.5,
+    pixelRatio: 2,
+    width,
+    height,
     cacheBust: true,
     style: {
       margin: "0",
+      width: `${width}px`,
+      maxWidth: "none",
     },
   });
   if (!blob) {
