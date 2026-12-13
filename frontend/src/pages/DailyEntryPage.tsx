@@ -506,7 +506,7 @@ export const DailyEntryPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Header Bar */}
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:flex-row lg:items-center">
+      <div className="sticky top-[var(--app-header-offset)] z-20 flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:static lg:flex-row lg:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-xl font-extrabold text-slate-900">

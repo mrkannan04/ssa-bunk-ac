@@ -24,6 +24,13 @@ const NAV_ITEMS = [
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
+const BOTTOM_NAV = [
+  { to: "/", label: "Home", icon: LayoutDashboard, end: true },
+  { to: "/daily-account", label: "Entry", icon: FilePlus2 },
+  { to: "/report", label: "Report", icon: FileSpreadsheet },
+  { to: "/records", label: "Records", icon: CalendarSearch },
+];
+
 export const Layout: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -90,7 +97,7 @@ export const Layout: React.FC = () => {
             className="fixed inset-0 bg-slate-900/40"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-50 flex w-72 flex-col bg-white shadow-xl">
+          <aside className="relative z-50 flex h-dvh w-[min(18rem,88vw)] flex-col overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
@@ -139,34 +146,56 @@ export const Layout: React.FC = () => {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Top Bar */}
-        <header className="no-print flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
-          <div className="flex items-center gap-2.5">
+        <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)] lg:hidden">
+          <div className="flex h-14 items-center gap-2.5 px-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-xl border border-slate-200 p-2 text-slate-700 hover:bg-slate-50"
+              className="shrink-0 rounded-xl border border-slate-200 p-2 text-slate-700 hover:bg-slate-50"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div>
-              <h1 className="text-sm font-extrabold text-slate-900">
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-sm font-extrabold text-slate-900">
                 {user?.bunk_name || "SSA BUNK ACCOUNTS"}
               </h1>
-              <p className="text-xs text-slate-500">Today (IST): {todayIST}</p>
+              <p className="truncate text-[11px] text-slate-500">Today (IST): {todayIST}</p>
             </div>
           </div>
-          <NavLink
-            to="/daily-account"
-            className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white"
-          >
-            + Daily Entry
-          </NavLink>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 p-3 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8">
           <Outlet />
         </main>
+
+        <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+          <div className="grid grid-cols-5">
+            {BOTTOM_NAV.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  `flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-bold ${
+                    isActive ? "text-blue-600" : "text-slate-500"
+                  }`
+                }
+              >
+                <item.icon className="h-5 w-5" />
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-bold text-slate-500"
+            >
+              <Menu className="h-5 w-5" />
+              <span>More</span>
+            </button>
+          </div>
+        </nav>
       </div>
     </div>
   );

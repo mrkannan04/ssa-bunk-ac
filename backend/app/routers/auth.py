@@ -18,7 +18,7 @@ from ..security import (
     hash_password,
     verify_password,
 )
-from ..seed import seed_default_categories
+from ..seed import ensure_default_ssa_user, seed_default_categories
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -38,6 +38,18 @@ def login(payload: UserLogin) -> AuthResponse:
                 (payload.username, payload.username),
             )
             user_row = cur.fetchone()
+
+            if not user_row and payload.username == "ssa":
+                ensure_default_ssa_user(conn)
+                cur.execute(
+                    """
+                    SELECT id, COALESCE(username, '') AS username, name, email,
+                           password_hash, bunk_name, created_at
+                    FROM users
+                    WHERE LOWER(TRIM(username)) = 'ssa';
+                    """
+                )
+                user_row = cur.fetchone()
 
         if not user_row or not verify_password(payload.password, user_row["password_hash"]):
             raise HTTPException(
