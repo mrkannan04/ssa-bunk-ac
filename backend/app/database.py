@@ -1,20 +1,20 @@
 """PostgreSQL connection and transaction helpers for Neon.
 
-Uses a ConnectionPool in persistent local servers and a lightweight thread-free
-connection on Vercel serverless, sharing one connection per HTTP request via get_db().
+Uses a ConnectionPool in persistent local servers (if psycopg_pool is installed)
+and a lightweight thread-free connection on Vercel serverless, sharing one
+connection per HTTP request via get_db().
 """
 from __future__ import annotations
 
 from contextlib import contextmanager
 import os
-from typing import Generator, Optional
+from typing import Any, Generator, Optional
 import psycopg
 from psycopg.rows import dict_row
-from psycopg_pool import ConnectionPool
 
 from .config import get_settings
 
-_pool: Optional[ConnectionPool] = None
+_pool: Optional[Any] = None
 
 
 def _get_conninfo() -> str:
@@ -31,9 +31,14 @@ def _is_serverless() -> bool:
     return bool(os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
 
 
-def _get_pool() -> ConnectionPool:
+def _get_pool() -> Optional[Any]:
     global _pool
     if _pool is None:
+        try:
+            from psycopg_pool import ConnectionPool
+        except ImportError:
+            return None
+
         _pool = ConnectionPool(
             conninfo=_get_conninfo(),
             min_size=1,
@@ -59,18 +64,20 @@ def close_pool() -> None:
 @contextmanager
 def get_db_connection() -> Generator[psycopg.Connection, None, None]:
     """Yield a PgBouncer-safe psycopg3 connection."""
-    if _is_serverless():
-        with psycopg.connect(
-            _get_conninfo(),
-            row_factory=dict_row,
-            prepare_threshold=None,
-            connect_timeout=10,
-        ) as conn:
-            yield conn
-    else:
+    if not _is_serverless():
         pool = _get_pool()
-        with pool.connection() as conn:
-            yield conn
+        if pool is not None:
+            with pool.connection() as conn:
+                yield conn
+            return
+
+    with psycopg.connect(
+        _get_conninfo(),
+        row_factory=dict_row,
+        prepare_threshold=None,
+        connect_timeout=10,
+    ) as conn:
+        yield conn
 
 
 def get_db() -> Generator[psycopg.Connection, None, None]:
