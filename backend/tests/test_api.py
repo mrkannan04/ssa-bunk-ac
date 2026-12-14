@@ -334,12 +334,13 @@ def test_end_to_end_api_with_neon_postgres():
             snap_names = {e["category_name_snapshot"] for e in after_cat_del.json()["entries"]}
             assert "OTHER CREDIT" in snap_names
 
-            # 9. Update account & verify negative balance
+            # 9. Update account with manual bank_cash & verify negative balance
             upd_res = client.put(
                 f"/api/daily-accounts/{saved['id']}",
                 headers=headers,
                 json={
                     "notes": "Updated note",
+                    "bank_cash": 5000.0,
                     "entries": [
                         {
                             "category_name": "MS",
@@ -361,6 +362,7 @@ def test_end_to_end_api_with_neon_postgres():
             )
             assert upd_res.status_code == 200
             assert upd_res.json()["final_cash"] == -2000.0
+            assert upd_res.json()["bank_cash"] == 5000.0
 
             # 10. Backup export & delete account
             backup = client.get("/api/backup/export", headers=headers)

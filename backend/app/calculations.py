@@ -56,6 +56,7 @@ class CalculatedTotals:
 
 def recalculate_account_totals(
     entries: Iterable[Tuple[str, Decimal]],
+    manual_bank_cash: Optional[Decimal] = None,
 ) -> CalculatedTotals:
     """Compute server-authoritative totals from (entry_type, amount) pairs."""
     income_total = Decimal("0.00")
@@ -72,7 +73,7 @@ def recalculate_account_totals(
     income_total = round_money(income_total)
     expense_total = round_money(expense_total)
     final_cash = round_money(income_total - expense_total)
-    bank_cash = final_cash
+    bank_cash = round_money(manual_bank_cash) if manual_bank_cash is not None else final_cash
 
     return CalculatedTotals(
         income_total=income_total,

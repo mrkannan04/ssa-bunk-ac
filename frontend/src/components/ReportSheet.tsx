@@ -1,6 +1,6 @@
 import { forwardRef } from "react";
 import type { DailyAccountDetail } from "../types/accounting";
-import { buildReportRows } from "../utils/calculations";
+import { buildReportRows, roundMoneyNumber, safeDecimal } from "../utils/calculations";
 import { formatAmount, formatDisplayDate, formatINR, formatQtyOrRate } from "../utils/format";
 
 interface ReportSheetProps {
@@ -14,6 +14,9 @@ export const ReportSheet = forwardRef<HTMLDivElement, ReportSheetProps>(
     const { incomeRows, expenseRows } = buildReportRows(account.entries);
     const displayDate = formatDisplayDate(account.account_date);
     const isNegative = account.final_cash < 0;
+    const depositDiff = roundMoneyNumber(
+      safeDecimal(account.bank_cash).minus(account.final_cash)
+    );
 
     return (
       <div
@@ -276,24 +279,32 @@ export const ReportSheet = forwardRef<HTMLDivElement, ReportSheetProps>(
 
           <div
             className={`rounded-xl border-2 p-3.5 ${
-              isNegative
+              depositDiff < 0
                 ? "border-red-400 bg-red-50"
                 : "border-blue-500 bg-blue-50"
             }`}
           >
-            <div
-              className={`text-xs font-bold uppercase tracking-wider ${
-                isNegative ? "text-red-700" : "text-blue-700"
-              }`}
-            >
-              Bank Cash
+            <div className="text-xs font-bold uppercase tracking-wider text-blue-700">
+              Bank Deposit
+            </div>
+            <div className="font-mono-num mt-1 text-xl font-extrabold text-blue-900">
+              {formatINR(account.bank_cash)}
             </div>
             <div
-              className={`font-mono-num mt-1 text-xl font-extrabold ${
-                isNegative ? "text-red-700" : "text-blue-900"
+              className={`font-mono-num mt-1 text-xs font-bold ${
+                depositDiff > 0
+                  ? "text-emerald-700"
+                  : depositDiff < 0
+                  ? "text-red-600"
+                  : "text-blue-700"
               }`}
             >
-              {formatINR(account.bank_cash)}
+              Diff:{" "}
+              {depositDiff > 0
+                ? `+${formatINR(depositDiff)}`
+                : depositDiff === 0
+                ? `${formatINR(0)} (Matched)`
+                : formatINR(depositDiff)}
             </div>
           </div>
         </div>

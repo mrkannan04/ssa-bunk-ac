@@ -147,12 +147,14 @@ class DailyAccountSave(BaseModel):
     account_date: date
     notes: str = Field(default="", max_length=2000)
     overwrite: bool = False
+    bank_cash: Optional[Decimal] = None
     entries: List[DailyEntryInput] = Field(default_factory=list)
 
 
 class DailyAccountUpdate(BaseModel):
     account_date: Optional[date] = None
     notes: Optional[str] = Field(default=None, max_length=2000)
+    bank_cash: Optional[Decimal] = None
     entries: List[DailyEntryInput] = Field(default_factory=list)
 
 

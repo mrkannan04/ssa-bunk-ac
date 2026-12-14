@@ -6,7 +6,6 @@ import {
   Check,
   Edit2,
   Eye,
-  Landmark,
   Plus,
   Save,
   Trash2,
@@ -25,6 +24,8 @@ import type {
 import {
   computeDraftAmount,
   computeDraftTotals,
+  roundMoneyNumber,
+  safeDecimal,
 } from "../utils/calculations";
 import { formatAmount, formatDisplayDate, formatINR, getTodayIST } from "../utils/format";
 
@@ -163,6 +164,7 @@ export const DailyEntryPage: React.FC = () => {
   const [incomeRows, setIncomeRows] = useState<EntryDraft[]>([]);
   const [expenseRows, setExpenseRows] = useState<EntryDraft[]>([]);
   const [notes, setNotes] = useState<string>("");
+  const [bankDeposit, setBankDeposit] = useState<string>("");
 
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
@@ -225,6 +227,7 @@ export const DailyEntryPage: React.FC = () => {
           setIncomeRows(drafts.income);
           setExpenseRows(drafts.expense);
           setNotes(acc.notes || "");
+          setBankDeposit(acc.bank_cash !== undefined && acc.bank_cash !== null ? String(acc.bank_cash) : "");
           setIsDirty(false);
         } else {
           setExistingAccount(null);
@@ -232,6 +235,7 @@ export const DailyEntryPage: React.FC = () => {
           setIncomeRows(drafts.income);
           setExpenseRows(drafts.expense);
           setNotes("");
+          setBankDeposit("");
           setIsDirty(false);
         }
       } catch (err) {
@@ -471,12 +475,14 @@ export const DailyEntryPage: React.FC = () => {
     setSaving(true);
     try {
       const entries = buildPayloadEntries();
+      const manualBankDeposit = bankDeposit.trim() === "" ? 0 : Number(bankDeposit);
       let saved: DailyAccountDetail;
 
       if (existingAccount && !overwrite) {
         saved = await api.updateDailyAccount(existingAccount.id, {
           account_date: accountDate,
           notes,
+          bank_cash: manualBankDeposit,
           entries,
         });
       } else {
@@ -484,6 +490,7 @@ export const DailyEntryPage: React.FC = () => {
           account_date: accountDate,
           notes,
           overwrite,
+          bank_cash: manualBankDeposit,
           entries,
         });
       }
@@ -493,6 +500,7 @@ export const DailyEntryPage: React.FC = () => {
       setIncomeRows(refreshed.income);
       setExpenseRows(refreshed.expense);
       setNotes(saved.notes || "");
+      setBankDeposit(String(saved.bank_cash ?? 0));
       setIsDirty(false);
       setOverwriteDialogOpen(false);
       showToast(
@@ -519,6 +527,10 @@ export const DailyEntryPage: React.FC = () => {
   );
 
   const isCashNegative = totals.finalCash < 0;
+  const bankDepositDiff = useMemo(
+    () => roundMoneyNumber(safeDecimal(bankDeposit).minus(totals.finalCash)),
+    [bankDeposit, totals.finalCash]
+  );
 
   return (
     <div className="space-y-5">
@@ -1089,28 +1101,59 @@ export const DailyEntryPage: React.FC = () => {
                 </div>
               </div>
 
-              <div
-                className={`flex flex-col justify-between rounded-2xl border-2 p-4 ${
-                  isCashNegative
-                    ? "border-red-400 bg-red-50"
-                    : "border-blue-400 bg-blue-50"
-                }`}
-              >
-                <div className="flex items-center justify-between">
+              <div className="flex flex-col justify-between rounded-2xl border-2 border-blue-400 bg-blue-50 p-4">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-blue-900">
-                    BANK CASH (CLOSING DEPOSIT)
+                    BANK DEPOSIT (MANUAL ENTRY)
                   </span>
-                  <Landmark className="h-5 w-5 text-blue-700" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsDirty(true);
+                      setBankDeposit(totals.finalCash.toFixed(2));
+                    }}
+                    className="rounded-lg border border-blue-300 bg-white px-2 py-0.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
+                    title="Copy Final Cash Balance into Bank Deposit"
+                  >
+                    = Final Cash
+                  </button>
                 </div>
-                <div
-                  className={`font-mono-num mt-2 text-2xl font-extrabold sm:text-3xl ${
-                    isCashNegative ? "text-red-700" : "text-blue-900"
-                  }`}
-                >
-                  {formatINR(totals.bankCash)}
+
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="text-lg font-extrabold text-blue-900">₹</span>
+                  <input
+                    type="number"
+                    step="any"
+                    inputMode="decimal"
+                    value={bankDeposit}
+                    onChange={(e) => {
+                      setIsDirty(true);
+                      setBankDeposit(e.target.value);
+                    }}
+                    placeholder="0.00"
+                    className="font-mono-num w-full rounded-xl border border-blue-300 bg-white px-3 py-2 text-right text-xl font-extrabold text-blue-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200 sm:text-2xl"
+                  />
                 </div>
-                <div className="mt-1 text-xs font-medium text-slate-600">
-                  Automatically synced from Final Cash Balance
+
+                <div className="mt-2.5 flex items-center justify-between border-t border-blue-200 pt-2 text-xs">
+                  <span className="font-bold text-slate-700">
+                    Diff (Bank Deposit − Final Cash):
+                  </span>
+                  <span
+                    className={`font-mono-num text-sm font-extrabold ${
+                      bankDepositDiff > 0
+                        ? "text-emerald-700"
+                        : bankDepositDiff < 0
+                        ? "text-red-600"
+                        : "text-blue-700"
+                    }`}
+                  >
+                    {bankDepositDiff > 0
+                      ? `+${formatINR(bankDepositDiff)}`
+                      : bankDepositDiff === 0
+                      ? `${formatINR(0)} (Matched)`
+                      : formatINR(bankDepositDiff)}
+                  </span>
                 </div>
               </div>
             </div>

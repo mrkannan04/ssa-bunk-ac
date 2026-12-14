@@ -108,7 +108,10 @@ def _fetch_account_detail(
 
 
 def _prepare_entries(
-    conn: psycopg.Connection, user_id: int, raw_entries: List[DailyEntryInput]
+    conn: psycopg.Connection,
+    user_id: int,
+    raw_entries: List[DailyEntryInput],
+    manual_bank_cash: Optional[Decimal] = None,
 ) -> Tuple[List[Dict[str, Any]], Decimal, Decimal, Decimal, Decimal]:
     """Validate entries, prevent parent+child double counting, and recompute totals."""
     with conn.cursor() as cur:
@@ -188,7 +191,7 @@ def _prepare_entries(
         )
         totals_input.append((resolved_entry_type, amt))
 
-    totals = recalculate_account_totals(totals_input)
+    totals = recalculate_account_totals(totals_input, manual_bank_cash=manual_bank_cash)
     return (
         prepared,
         totals.income_total,
@@ -484,7 +487,7 @@ def create_or_overwrite_daily_account(
                     )
 
             prepared, income_total, expense_total, final_cash, bank_cash = _prepare_entries(
-                conn, current_user["id"], payload.entries
+                conn, current_user["id"], payload.entries, payload.bank_cash
             )
 
             with conn.cursor() as cur:
@@ -633,7 +636,7 @@ def update_daily_account(
                         )
 
             prepared, income_total, expense_total, final_cash, bank_cash = _prepare_entries(
-                conn, current_user["id"], payload.entries
+                conn, current_user["id"], payload.entries, payload.bank_cash
             )
 
             with conn.cursor() as cur:

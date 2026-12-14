@@ -1,4 +1,5 @@
 import type { DailyAccountDetail } from "../types/accounting";
+import { roundMoneyNumber, safeDecimal } from "./calculations";
 import { formatAmount, formatDisplayDate } from "./format";
 
 export function buildWhatsAppSummaryMessage(
@@ -6,6 +7,13 @@ export function buildWhatsAppSummaryMessage(
   bunkName = "SSA BUNK ACCOUNTS"
 ): string {
   const dateLabel = formatDisplayDate(account.account_date);
+  const diff = roundMoneyNumber(safeDecimal(account.bank_cash).minus(account.final_cash));
+  const diffText =
+    diff > 0
+      ? `+₹${formatAmount(diff)}`
+      : diff < 0
+      ? `-₹${formatAmount(Math.abs(diff))}`
+      : "₹0.00 (Matched)";
   return [
     bunkName || "SSA BUNK ACCOUNTS",
     "",
@@ -13,7 +21,8 @@ export function buildWhatsAppSummaryMessage(
     `Income Total: ₹${formatAmount(account.income_total)}`,
     `Expense Total: ₹${formatAmount(account.expense_total)}`,
     `Final Cash: ₹${formatAmount(account.final_cash)}`,
-    `Bank Cash: ₹${formatAmount(account.bank_cash)}`,
+    `Bank Deposit: ₹${formatAmount(account.bank_cash)}`,
+    `Difference: ${diffText}`,
     "",
     "Daily account report attached.",
   ].join("\n");

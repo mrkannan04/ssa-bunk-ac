@@ -212,9 +212,12 @@ export async function createExcelBlob(
     cell.border = THIN_BORDER;
   }
 
-  // Final Cash & Bank Cash summary block
+  // Final Cash & Bank Deposit summary block
   const summaryStart = Math.max(incomeTotalRow, expenseTotalRow) + 2;
-  const summaryItems: Array<{ label: string; formula: string; result: number; highlight?: boolean }> = [
+  const finalCashRow = summaryStart + 2;
+  const bankDepositRow = summaryStart + 3;
+  const depositDiff = Number((Number(account.bank_cash) - Number(account.final_cash)).toFixed(2));
+  const summaryItems: Array<{ label: string; formula?: string; result: number; highlight?: boolean }> = [
     {
       label: "FIRST LIST TOTAL (INCOME)",
       formula: `E${incomeTotalRow}`,
@@ -232,9 +235,14 @@ export async function createExcelBlob(
       highlight: true,
     },
     {
-      label: "BANK CASH",
-      formula: `E${incomeTotalRow}-I${expenseTotalRow}`,
+      label: "BANK DEPOSIT",
       result: Number(account.bank_cash),
+      highlight: true,
+    },
+    {
+      label: "DEPOSIT DIFFERENCE (+ / -)",
+      formula: `I${bankDepositRow}-I${finalCashRow}`,
+      result: depositDiff,
       highlight: true,
     },
   ];
@@ -251,7 +259,7 @@ export async function createExcelBlob(
     };
 
     const valCell = sheet.getCell(r, 9);
-    valCell.value = { formula: s.formula, result: s.result };
+    valCell.value = s.formula ? { formula: s.formula, result: s.result } : s.result;
     valCell.numFmt = MONEY_FORMAT;
     valCell.font = {
       bold: true,

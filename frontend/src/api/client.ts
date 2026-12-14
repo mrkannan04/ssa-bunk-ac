@@ -171,6 +171,7 @@ export const api = {
     account_date: string;
     notes: string;
     overwrite: boolean;
+    bank_cash?: number | null;
     entries: Array<{
       category_id: number | null;
       category_name: string;
@@ -194,6 +195,7 @@ export const api = {
     body: {
       account_date?: string;
       notes?: string;
+      bank_cash?: number | null;
       entries: Array<{
         category_id: number | null;
         category_name: string;

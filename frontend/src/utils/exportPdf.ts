@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { DailyAccountDetail } from "../types/accounting";
-import { buildReportRows } from "./calculations";
+import { buildReportRows, roundMoneyNumber, safeDecimal } from "./calculations";
 import { formatAmount, formatDisplayDate, formatQtyOrRate } from "./format";
 
 export function buildPdfDocument(account: DailyAccountDetail, bunkName = "SSA BUNK ACCOUNTS"): jsPDF {
@@ -170,6 +170,16 @@ export function buildPdfDocument(account: DailyAccountDetail, bunkName = "SSA BU
 
   // Summary Box
   const isNegative = account.final_cash < 0;
+  const depositDiff = roundMoneyNumber(
+    safeDecimal(account.bank_cash).minus(account.final_cash)
+  );
+  const diffLabel =
+    depositDiff > 0
+      ? `+Rs. ${formatAmount(depositDiff)}`
+      : depositDiff < 0
+      ? `-Rs. ${formatAmount(Math.abs(depositDiff))}`
+      : "Rs. 0.00 (Matched)";
+
   autoTable(doc, {
     startY: summaryStartY,
     margin: { left: margin, right: margin },
@@ -178,7 +188,8 @@ export function buildPdfDocument(account: DailyAccountDetail, bunkName = "SSA BU
       ["FIRST LIST TOTAL (INCOME)", `Rs. ${formatAmount(account.income_total)}`],
       ["SECOND LIST TOTAL (EXPENSES)", `Rs. ${formatAmount(account.expense_total)}`],
       ["FINAL CASH BALANCE", `Rs. ${formatAmount(account.final_cash)}`],
-      ["BANK CASH", `Rs. ${formatAmount(account.bank_cash)}`],
+      ["BANK DEPOSIT", `Rs. ${formatAmount(account.bank_cash)}`],
+      ["DEPOSIT DIFFERENCE (+ / -)", diffLabel],
     ],
     theme: "grid",
     styles: {
@@ -203,10 +214,15 @@ export function buildPdfDocument(account: DailyAccountDetail, bunkName = "SSA BU
           data.cell.styles.textColor = [21, 128, 61];
         } else if (data.row.index === 1 && data.column.index === 1) {
           data.cell.styles.textColor = [185, 28, 28];
-        } else if (data.row.index >= 2) {
+        } else if (data.row.index === 2 || data.row.index === 3) {
           data.cell.styles.fillColor = isNegative ? [254, 242, 242] : [239, 246, 255];
           data.cell.styles.textColor = isNegative ? [185, 28, 28] : [29, 78, 216];
           data.cell.styles.fontSize = 11;
+        } else if (data.row.index === 4) {
+          data.cell.styles.fillColor = depositDiff < 0 ? [254, 242, 242] : [240, 253, 244];
+          data.cell.styles.textColor =
+            depositDiff < 0 ? [185, 28, 28] : depositDiff > 0 ? [21, 128, 61] : [29, 78, 216];
+          data.cell.styles.fontSize = 10.5;
         }
       }
     },
